@@ -104,3 +104,11 @@ html.dark {
     transform: scale(1);
   }
 }
+
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "tnum";
+  }
+}

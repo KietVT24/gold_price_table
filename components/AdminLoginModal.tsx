@@ -9,28 +9,33 @@ interface AdminLoginModalProps {
 
 export default function AdminLoginModal({ onClose }: AdminLoginModalProps) {
   const [password, setPassword] = useState('');
-  const [attempts, setAttempts] = useState(0);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    // Check password (in production, this should be more secure)
-    const correctPassword = process.env.NEXT_PUBLIC_ADMIN_PASSWORD || 'password';
-    
-    if (password === correctPassword) {
-      router.push('/admin');
-    } else {
-      const newAttempts = attempts + 1;
-      setAttempts(newAttempts);
-      setError(`Sai mật khẩu! Còn ${3 - newAttempts} lần thử.`);
-      
-      if (newAttempts >= 3) {
-        setTimeout(() => {
-          onClose();
-        }, 1000);
+    setError('');
+    setLoading(true);
+
+    try {
+      const response = await fetch('/api/admin/verify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok && data.success) {
+        router.push('/admin');
+      } else {
+        setError(data.error || 'Verification failed');
       }
+    } catch (err) {
+      setError('Network error. Please try again.');
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -64,10 +69,10 @@ export default function AdminLoginModal({ onClose }: AdminLoginModalProps) {
           <div className="flex gap-3">
             <button
               type="submit"
-              disabled={attempts >= 3}
+              disabled={loading}
               className="flex-1 bg-blue-600 text-white py-2 px-4 rounded-lg hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed font-medium"
             >
-              Đăng nhập
+              {loading ? 'Đang xác minh...' : 'Đăng nhập'}
             </button>
             <button
               type="button"

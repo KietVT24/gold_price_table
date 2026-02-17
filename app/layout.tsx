@@ -1,9 +1,10 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { Be_Vietnam_Pro } from "next/font/google";
+import Providers from "./providers";
 
 const font = Be_Vietnam_Pro({
-  subsets: ["latin-ext"], 
+  subsets: ["latin-ext"],
   weight: ["300", "400", "500", "700", "900"],
   display: "swap",
 });
@@ -21,8 +22,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="vi" className={font.className}>
-      <body className="antialiased">
-        {children}
+      <body className="antialiased" suppressHydrationWarning>
+        <Providers>
+          {children}
+        </Providers>
       </body>
     </html>
   );

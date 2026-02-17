@@ -25,3 +25,13 @@ export interface GoldPriceDocument {
   sell: number;
   updatedAt: Date;
 }
+
+export interface ShopSettings {
+  _id?: string;
+  shopName: string;
+  shopAddress: string;
+  shopHotline: string;
+  shopNameFontSize: number;
+  shopAddressFontSize: number;
+  shopHotlineFontSize: number;
+}
