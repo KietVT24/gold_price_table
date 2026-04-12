@@ -5,11 +5,18 @@ import { useState, useEffect, startTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import useSWR, { mutate } from 'swr';
 import Toast from './Toast';
-import { formatPrice } from '@/lib/utils';
-import type { GoldPrice, GoldPriceData, ShopSettings } from '@/types/gold';
+import VietnamCurrencyInput from './VietnamCurrencyInput';
+import type { GoldPriceData, ShopSettings } from '@/types/gold';
 
 type AdminPageContentProps = {
   tenantId: string;
+};
+
+type EditablePrice = {
+  id: number;
+  name: string;
+  buy: string;
+  sell: string;
 };
 
 const fetcher = (url: string) => fetch(url).then((res) => res.json());
@@ -20,7 +27,7 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
   const { data: settingsData } = useSWR<ShopSettings>(`/api/shop-settings?tenantId=${tenantId}`, fetcher);
 
   const [activeTab, setActiveTab] = useState<'prices' | 'settings'>('prices');
-  const [editedPrices, setEditedPrices] = useState<GoldPrice[]>([]);
+  const [editedPrices, setEditedPrices] = useState<EditablePrice[]>([]);
 
   const [settings, setSettings] = useState<ShopSettings>({
     shopName: '',
@@ -48,7 +55,12 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
   useEffect(() => {
     if (data?.data && !isInitialized) {
       startTransition(() => {
-        setEditedPrices(data.data);
+        setEditedPrices(data.data.map(price => ({
+          id: price.id,
+          name: price.name,
+          buy: price.buy.toString(),
+          sell: price.sell.toString(),
+        })));
         setIsInitialized(true);
       });
     }
@@ -57,12 +69,7 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
   const handleInputChange = (id: number, field: 'name' | 'buy' | 'sell', value: string) => {
     setEditedPrices(prev => prev.map(price => {
       if (price.id === id) {
-        if (field === 'name') {
-          return { ...price, [field]: value };
-        } else {
-          const numValue = value.replace(/\D/g, '');
-          return { ...price, [field]: numValue ? parseInt(numValue) : 0 };
-        }
+        return { ...price, [field]: value };
       }
       return price;
     }));
@@ -71,10 +78,17 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
   const handleSaveOne = async (id: number) => {
     setIsSaving(true);
     try {
+      const dataToSave = editedPrices.map(price => ({
+        id: price.id,
+        name: price.name,
+        buy: parseInt(price.buy.replace(/\D/g, '')) || 0,
+        sell: parseInt(price.sell.replace(/\D/g, '')) || 0,
+      }));
+
       const response = await fetch('/api/gold-price', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: editedPrices }),
+        body: JSON.stringify({ data: dataToSave }),
       });
 
       if (response.ok) {
@@ -85,8 +99,8 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
         const errorData = await response.json();
         setToast({ message: `Lỗi: ${errorData.error || 'Không thể lưu'}`, type: 'error' });
       }
-    } catch (err) {
-      console.error('Save error:', err);
+    } catch {
+      console.error('Save error: unknown');
       setToast({ message: 'Lỗi kết nối server!', type: 'error' });
     }
     setIsSaving(false);
@@ -95,10 +109,17 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
   const handleSaveAll = async () => {
     setIsSaving(true);
     try {
+      const dataToSave = editedPrices.map(price => ({
+        id: price.id,
+        name: price.name,
+        buy: parseInt(price.buy.replace(/\D/g, '')) || 0,
+        sell: parseInt(price.sell.replace(/\D/g, '')) || 0,
+      }));
+
       const response = await fetch('/api/gold-price', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: editedPrices }),
+        body: JSON.stringify({ data: dataToSave }),
       });
 
       if (response.ok) {
@@ -112,8 +133,8 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
         const errorData = await response.json();
         setToast({ message: `Lỗi: ${errorData.error || 'Không thể lưu'}`, type: 'error' });
       }
-    } catch (err) {
-      console.error('Save error:', err);
+    } catch {
+      console.error('Save error: unknown');
       setToast({ message: 'Lỗi kết nối server!', type: 'error' });
     }
     setIsSaving(false);
@@ -127,8 +148,8 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
     setEditedPrices([...editedPrices, {
       id: newId,
       name: 'Vàng mới',
-      buy: 0,
-      sell: 0,
+      buy: '0',
+      sell: '0',
     }]);
   };
 
@@ -138,12 +159,19 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
     const updatedPrices = editedPrices.filter(p => p.id !== id);
     setEditedPrices(updatedPrices);
 
+    const dataToSave = updatedPrices.map(price => ({
+      id: price.id,
+      name: price.name,
+      buy: parseInt(price.buy.replace(/\D/g, '')) || 0,
+      sell: parseInt(price.sell.replace(/\D/g, '')) || 0,
+    }));
+
     setIsSaving(true);
     try {
       const response = await fetch('/api/gold-price', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ data: updatedPrices }),
+        body: JSON.stringify({ data: dataToSave }),
       });
 
       if (response.ok) {
@@ -153,7 +181,7 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
       } else {
         setToast({ message: 'Lỗi khi xóa!', type: 'error' });
       }
-    } catch (err) {
+    } catch {
       setToast({ message: 'Lỗi kết nối!', type: 'error' });
     }
     setIsSaving(false);
@@ -174,7 +202,7 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
       } else {
         setToast({ message: 'Lỗi khi lưu cấu hình!', type: 'error' });
       }
-    } catch (err) {
+    } catch {
       setToast({ message: 'Lỗi kết nối!', type: 'error' });
     }
     setIsSaving(false);
@@ -295,12 +323,11 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                               Giá mua vào
                             </label>
-                            <input
-                              type="text"
-                              value={formatPrice(price.buy)}
-                              onChange={(e) => handleInputChange(price.id, 'buy', e.target.value)}
-                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-green-600 font-semibold"
+                            <VietnamCurrencyInput
+                              value={price.buy}
+                              onChange={(value) => handleInputChange(price.id, 'buy', value)}
                               placeholder="0"
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-green-600 font-semibold"
                             />
                           </div>
 
@@ -308,12 +335,11 @@ export default function AdminPageContent({ tenantId }: AdminPageContentProps) {
                             <label className="block text-sm font-medium text-gray-700 mb-2">
                               Giá bán ra
                             </label>
-                            <input
-                              type="text"
-                              value={formatPrice(price.sell)}
-                              onChange={(e) => handleInputChange(price.id, 'sell', e.target.value)}
-                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-red-600 font-semibold"
+                            <VietnamCurrencyInput
+                              value={price.sell}
+                              onChange={(value) => handleInputChange(price.id, 'sell', value)}
                               placeholder="0"
+                              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-red-600 font-semibold"
                             />
                           </div>
 
